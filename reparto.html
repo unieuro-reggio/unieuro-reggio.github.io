@@ -801,7 +801,7 @@
                 ${telWa ? `<a href="${linkWhatsAppApp}" class="btn btn-wa">💬 WhatsApp PC</a>` : ''}
                 ${p.telefono ? `<a href="tel:${p.telefono}" class="btn btn-call">📞 ${p.telefono}</a>` : ''}
               </div>
-              ${tel7Collab ? `<a href="tel:${tel7Collab}" class="btn btn-collab">☎️ 7 Collab (${tel7Collab})</a>` : ''}
+              ${tel7Collab ? `<a href="wildix:${tel7Collab}" class="btn btn-collab">☎️ 7 Collab (${tel7Collab})</a>` : ''}
               <button type="button" class="btn btn-print" onclick="stampaSingolaPratica('${p.id}')">🖨️ Stampa Scheda</button>
               ${p.stato !== 'Gestita' ? `
                 <div class="close-form-row">
