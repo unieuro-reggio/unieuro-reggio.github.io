@@ -1,0 +1,19 @@
+{
+  "id": "./reparto.html",
+  "name": "CLIENTI DA CHIAMARE ORION",
+  "short_name": "CLIENTI DA CHIAMARE ORION",
+  "description": "Pannello reparti Orion per la gestione dei clienti da ricontattare",
+  "start_url": "./reparto.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#002D62",
+  "theme_color": "#002D62",
+  "icons": [
+    {
+      "src": "icona-orion.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
