@@ -39,15 +39,17 @@
     .brand-box h1 { font-size: 1.22rem; font-weight: 900; text-transform: uppercase; }
 
     .btn {
-      border: none; border-radius: 10px; padding: 10px 15px; font-size: 0.86rem; font-weight: 800; cursor: pointer;
+      border: none; border-radius: 10px; padding: 10px 14px; font-size: 0.85rem; font-weight: 800; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; transition: transform 0.1s, opacity 0.15s;
     }
     .btn:active { transform: scale(0.98); }
     .btn-wa { background: linear-gradient(135deg, #16A34A, #15803D); color: white; }
     .btn-call { background: #0284C7; color: white; }
     .btn-collab { background: #0F766E; color: white; }
+    .btn-copy { background: #E2E8F0; color: #0F172A; border: 1px solid #CBD5E1; }
     .btn-orange { background: var(--unieuro-orange); color: white; }
     .btn-blue { background: var(--unieuro-blue); color: white; }
+    .btn-amber { background: #D97706; color: white; }
     .btn-purple { background: var(--internal-purple); color: white; }
     .btn-print { background: #475569; color: white; }
     .btn-outline { background: white; color: var(--unieuro-blue); border: 1.5px solid var(--unieuro-blue); }
@@ -107,7 +109,7 @@
     }
     .pratica-card.salta-fila { border-top-color: #9333EA; }
     .pratica-card.da-interno { border-top-color: var(--internal-purple); background: #FDFBFF; }
-    .pratica-card.gestita { border-top-color: #16A34A; opacity: 0.86; }
+    .pratica-card.gestita { border-top-color: #16A34A; opacity: 0.88; }
 
     .badge-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
     .badge { padding: 4px 10px; border-radius: 20px; font-size: 0.74rem; font-weight: 800; }
@@ -132,12 +134,26 @@
     .ricontatto-wa { background: #DCFCE7; color: #15803D; border: 1px solid #86EFAC; }
     .ricontatto-tel { background: #E0F2FE; color: #0369A1; border: 1px solid #7DD3FC; }
 
+    .esito-pill {
+      display: block;
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .esito-pill-red { background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5; }
+    .esito-pill-warn { background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; }
+    .esito-pill-ok { background: #DCFCE7; color: #166534; border: 1px solid #86EFAC; }
+    .esito-pill-info { background: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; }
+
     .note-box { background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 10px; padding: 10px 12px; font-size: 0.9rem; line-height: 1.45; color: #1E293B; }
     .ritaglio-preview { text-align: center; background: #FFF7ED; border: 1.5px dashed var(--unieuro-orange); border-radius: 10px; padding: 8px; }
     .ritaglio-preview img { max-width: 100%; max-height: 170px; border-radius: 6px; cursor: pointer; }
 
     .actions-box { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid #E2E8F0; }
-    .close-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+    .close-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .collab-row { display: grid; grid-template-columns: 1.6fr 1fr; gap: 8px; }
 
     .live-dot { display: inline-block; width: 10px; height: 10px; background: #22C55E; border-radius: 50%; animation: pulse 1.5s infinite; }
     @keyframes pulse { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.25); } 100% { opacity: 1; transform: scale(1); } }
@@ -322,6 +338,17 @@
     const REPARTO_PC_KEY = 'unieuro_pc_reparto_scelto';
     const VOLUME_PC_KEY = 'unieuro_pc_volume_avviso';
 
+    const OPZIONI_ESITO = [
+      "Chiamato",
+      "Non risponde",
+      "In lavorazione",
+      "Richiamare più tardi",
+      "Messaggio WhatsApp inviato",
+      "Disponibile / Confermato",
+      "Da ordinare",
+      "Conclusa / Venduto"
+    ];
+
     let repartoAttivoPC = localStorage.getItem(REPARTO_PC_KEY) || 'TUTTI';
     let filtroOrigine = 'TUTTE';
     let filtroStato = 'Aperta';
@@ -334,17 +361,119 @@
     let audioContextGlobal = null;
     let finestraPopupEsterna = null;
 
-    // Memoria bozze: impedisce che Operatore e Note si cancellino durante l'aggiornamento automatico
+    // Memoria bozze: impedisce che Operatore, Esito e Note si cancellino durante l'aggiornamento automatico
     const bozzeOperatore = {};
-    const bozzeNote = {};
+    const bozzeEsito = {};
+    const bozzeNotaCustom = {};
     let ultimaFirmaDatiServer = "";
+
+    function escHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
     window.salvaBozzaOperatore = function(id, val) {
       bozzeOperatore[id] = val;
     };
 
-    window.salvaBozzaNota = function(id, val) {
-      bozzeNote[id] = val;
+    window.gestisciCambioEsito = function(id, val) {
+      bozzeEsito[id] = val;
+      const customInput = document.getElementById(`note_custom_${id}`);
+      if (customInput) {
+        customInput.style.display = (val === 'ALTRO') ? 'block' : 'none';
+        if (val === 'ALTRO') customInput.focus();
+      }
+    };
+
+    window.salvaBozzaNotaCustom = function(id, val) {
+      bozzeNotaCustom[id] = val;
+    };
+
+    function ottieniValoreEsito(id, fallback) {
+      const sel = document.getElementById(`esito_${id}`);
+      const custom = document.getElementById(`note_custom_${id}`);
+      if (!sel) return fallback;
+      if (sel.value === 'ALTRO') {
+        const txt = custom ? custom.value.trim() : '';
+        return txt || fallback;
+      }
+      return sel.value || fallback;
+    }
+
+    function getEsitoPillHtml(op, noteRep) {
+      if (!noteRep) return '';
+      const up = noteRep.toUpperCase();
+      let cls = 'esito-pill-info';
+      let icon = '📌';
+      if (up.includes('NON RISPONDE')) {
+        cls = 'esito-pill-red';
+        icon = '📵';
+      } else if (up.includes('IN LAVORAZIONE') || up.includes('RICHIAMARE')) {
+        cls = 'esito-pill-warn';
+        icon = '⏳';
+      } else if (up.includes('CHIAMATO') || up.includes('WHATSAPP') || up.includes('CONFERMATO') || up.includes('CONCLUSA')) {
+        cls = 'esito-pill-ok';
+        icon = '📞';
+      }
+      return `<div class="esito-pill ${cls}">${icon} Esito attuale: <strong>${escHtml(noteRep)}</strong>${op ? ` • ${escHtml(op)}` : ''}</div>`;
+    }
+
+    function fallbackCopyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus({ preventScroll: true });
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      let copiato = false;
+      try { copiato = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      return copiato;
+    }
+
+    function mostraFeedbackCopia(btn, testoFeedback) {
+      if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+      btn.innerHTML = testoFeedback;
+      btn.style.background = '#15803D';
+      btn.style.color = '#FFFFFF';
+      clearTimeout(btn._resetTimer);
+      btn._resetTimer = setTimeout(() => {
+        btn.innerHTML = btn.dataset.origHtml;
+        btn.style.background = '';
+        btn.style.color = '';
+      }, 1800);
+    }
+
+    window.copiaNumero7Collab = function(btn, numero) {
+      const okSync = fallbackCopyText(numero);
+      if (okSync) {
+        mostraFeedbackCopia(btn, '✅ Copiato!');
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(numero)
+          .then(() => mostraFeedbackCopia(btn, '✅ Copiato!'))
+          .catch(() => mostraFeedbackCopia(btn, '⚠️ Copia non riuscita'));
+      }
+    };
+
+    // Copia il numero con lo 0 in modo sincrono prima di lasciare aprire app.wildix.com in Collaboration 7
+    window.copiaEApri7Collab = function(btn, numero) {
+      const okSync = fallbackCopyText(numero);
+      if (!okSync && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(numero).catch(() => {});
+      }
+      mostraFeedbackCopia(btn, '✅ Copiato!');
+      return true;
     };
 
     function isUtenteStaCompilandoScheda() {
@@ -400,7 +529,7 @@
       return clean.replace(/^0+/, '');
     }
 
-    // Aggiunge lo 0 solo al momento di creare il link del tasto "7 Collab"
+    // Aggiunge lo 0 solo al momento di creare il link/copia per "7 Collab"
     function formattaPer7Collab(rawPhone) {
       const clean = pulisciNumeroSenzaZero(rawPhone);
       if (!clean) return "";
@@ -620,7 +749,7 @@
           const telWa = formattaPerWhatsApp(p.telefono);
           const linkWa = `whatsapp://send?phone=${telWa}&text=${encodeURIComponent(`Gentile ${p.nomeCliente}, ti scriviamo da Unieuro.`)}`;
           finestraPopupEsterna.document.write(`<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"><style>body { font-family: sans-serif; background: ${isInt ? '#5B21B6' : '#DC2626'}; color: white; padding: 18px; text-align: center; display: flex; align-items: center; justify-content: center; min-height: 90vh; } .box { background: white; color: #1E293B; border-radius: 18px; padding: 20px; width: 100%; box-shadow: 0 12px 30px rgba(0,0,0,0.4); border-top: 8px solid #FF6700; } h2 { color: ${isInt ? '#5B21B6' : '#DC2626'}; margin-top:0; } .info { background: #FFF7ED; border: 2px solid #FF6700; border-radius: 12px; padding: 12px; text-align: left; margin-bottom: 14px; line-height: 1.5; } .btn { display: block; width: 100%; padding: 13px; border-radius: 10px; font-weight: 900; text-decoration: none; border: none; cursor: pointer; margin-bottom: 8px; box-sizing: border-box; } .btn-wa { background: #16A34A; color: white; } .btn-open { background: #002D62; color: white; }</style></head>
-          <body><div class="box"><h2>🚨 ${etichetta}<br>📍 ${p.reparto}</h2><div class="info"><strong>👤 Cliente:</strong> ${p.nomeCliente}<br><strong>📞 Tel:</strong> ${p.telefono || '-'}<br><strong>📲 Metodo di ricontatto:</strong> ${metodoRic}<br><strong>📝 Note:</strong> ${p.noteCliente || '-'}</div>${telWa ? `<a href="${linkWa}" class="btn btn-wa" onclick="window.opener.fermaAllarmeNuovaRichiesta(); window.close();">💬 WhatsApp PC</a>` : ''}<button class="btn btn-open" onclick="window.opener.focus(); window.opener.fermaAllarmeNuovaRichiesta(); window.close();">🖥️ Vai al Pannello</button></div></body></html>`);
+          <body><div class="box"><h2>🚨 ${etichetta}<br>📍 ${escHtml(p.reparto)}</h2><div class="info"><strong>👤 Cliente:</strong> ${escHtml(p.nomeCliente)}<br><strong>📞 Tel:</strong> ${escHtml(p.telefono || '-')}<br><strong>📲 Metodo di ricontatto:</strong> ${escHtml(metodoRic)}<br><strong>📝 Note:</strong> ${escHtml(p.noteCliente || '-')}</div>${telWa ? `<a href="${linkWa}" class="btn btn-wa" onclick="window.opener.fermaAllarmeNuovaRichiesta(); window.close();">💬 WhatsApp PC</a>` : ''}<button class="btn btn-open" onclick="window.opener.focus(); window.opener.fermaAllarmeNuovaRichiesta(); window.close();">🖥️ Vai al Pannello</button></div></body></html>`);
           finestraPopupEsterna.focus();
         }
       } catch (err) {}
@@ -633,7 +762,7 @@
 
       const telWa = formattaPerWhatsApp(p.telefono);
       document.getElementById('alarmModalTitle').textContent = `🚨 ${etichetta}!`;
-      document.getElementById('alarmDetailsBox').innerHTML = `<strong>📍 Reparto:</strong> ${p.reparto}<br><strong>👤 Cliente:</strong> ${p.nomeCliente}<br><strong>📞 Telefono:</strong> ${p.telefono || '-'}<br><strong>📲 Metodo di ricontatto:</strong> ${metodoRic}<br><strong>📝 Note:</strong> ${p.noteCliente || '-'}`;
+      document.getElementById('alarmDetailsBox').innerHTML = `<strong>📍 Reparto:</strong> ${escHtml(p.reparto)}<br><strong>👤 Cliente:</strong> ${escHtml(p.nomeCliente)}<br><strong>📞 Telefono:</strong> ${escHtml(p.telefono || '-')}<br><strong>📲 Metodo di ricontatto:</strong> ${escHtml(metodoRic)}<br><strong>📝 Note:</strong> ${escHtml(p.noteCliente || '-')}`;
       const btnWa = document.getElementById('alarmBtnWhatsAppApp');
       if (telWa) {
         btnWa.href = `whatsapp://send?phone=${telWa}&text=${encodeURIComponent(`Gentile ${p.nomeCliente}, ti scriviamo da Unieuro.`)}`;
@@ -664,12 +793,12 @@
       const isInt = isPraticaInterna(p);
       const metodoRic = normalizzaMetodoRicontatto(p.preferenzaContatto);
       const w = window.open('', '_blank', 'width=750,height=800');
-      w.document.write(`<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"><title>Stampa Pratica ${p.id}</title>
+      w.document.write(`<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"><title>Stampa Pratica ${escHtml(p.id)}</title>
         <style>body { font-family: sans-serif; padding: 28px; color: #1E293B; } .head { border-bottom: 3px solid #002D62; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; } h1 { color: #002D62; font-size: 1.35rem; margin: 0; } .box { border: 1.5px solid #94A3B8; border-radius: 10px; padding: 16px; margin-bottom: 16px; line-height: 1.6; } .notes { background: #F8FAFC; border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 14px; margin-bottom: 16px; } img { max-width: 100%; max-height: 360px; border-radius: 8px; margin-top: 8px; }</style>
       </head><body onload="window.print();">
-        <div class="head"><div><h1>CLIENTI DA CHIAMARE ORION - SCHEDA</h1><small>ID: <strong>${p.id}</strong></small></div><div><strong>${isInt ? 'INTERNA' : 'ESTERNA'}</strong></div></div>
-        <div class="box"><strong>Reparto:</strong> ${p.reparto}<br><strong>Cliente:</strong> ${p.nomeCliente}<br><strong>Tel:</strong> ${p.telefono || '-'}<br><strong>Metodo di ricontatto:</strong> ${metodoRic}</div>
-        <div class="notes"><strong>Note:</strong><br>${p.noteCliente || '-'}</div>
+        <div class="head"><div><h1>CLIENTI DA CHIAMARE ORION - SCHEDA</h1><small>ID: <strong>${escHtml(p.id)}</strong></small></div><div><strong>${isInt ? 'INTERNA' : 'ESTERNA'}</strong></div></div>
+        <div class="box"><strong>Reparto:</strong> ${escHtml(p.reparto)}<br><strong>Cliente:</strong> ${escHtml(p.nomeCliente)}<br><strong>Tel:</strong> ${escHtml(p.telefono || '-')}<br><strong>Metodo di ricontatto:</strong> ${escHtml(metodoRic)}${p.operatore ? `<br><strong>Operatore:</strong> ${escHtml(p.operatore)}` : ''}${p.noteRepartista ? `<br><strong>Esito:</strong> ${escHtml(p.noteRepartista)}` : ''}</div>
+        <div class="notes"><strong>Note:</strong><br>${escHtml(p.noteCliente || '-')}</div>
         ${haImg ? `<div style="text-align:center;"><img src="${p.image}"></div>` : ''}
       </body></html>`);
       w.document.close();
@@ -750,7 +879,7 @@
         const matchStato = filtroStato === 'Gestita' ? p.stato === 'Gestita' : p.stato !== 'Gestita';
         if (!matchStato) return false;
         if (query) {
-          const text = `${p.id} ${p.nomeCliente} ${p.telefono} ${p.noteCliente} ${p.reparto} ${p.operatore}`.toLowerCase();
+          const text = `${p.id} ${p.nomeCliente} ${p.telefono} ${p.noteCliente} ${p.reparto} ${p.operatore} ${p.noteRepartista}`.toLowerCase();
           if (!text.includes(query)) return false;
         }
         return true;
@@ -776,36 +905,63 @@
         const opDefault = bozzeOperatore[p.id] !== undefined
           ? bozzeOperatore[p.id]
           : (p.reparto.toUpperCase().includes('RAEE') ? 'TONINO' : (p.operatore || ''));
-        const notaBozza = (bozzeNote[p.id] !== undefined ? bozzeNote[p.id] : '').replace(/"/g, '&quot;');
+
+        let esitoDefault = '';
+        let notaCustomDefault = '';
+        if (bozzeEsito[p.id] !== undefined) {
+          esitoDefault = bozzeEsito[p.id];
+          notaCustomDefault = bozzeNotaCustom[p.id] || '';
+        } else if (p.noteRepartista) {
+          if (OPZIONI_ESITO.includes(p.noteRepartista)) {
+            esitoDefault = p.noteRepartista;
+          } else {
+            esitoDefault = 'ALTRO';
+            notaCustomDefault = p.noteRepartista;
+          }
+        }
+        if (bozzeNotaCustom[p.id] !== undefined) {
+          notaCustomDefault = bozzeNotaCustom[p.id];
+        }
+
+        const esitoOptionsHtml = OPZIONI_ESITO.map(opt =>
+          `<option value="${escHtml(opt)}" ${esitoDefault === opt ? 'selected' : ''}>${escHtml(opt)}</option>`
+        ).join('');
 
         return `
           <div class="${cardClass}">
             <div>
               <div class="badge-row">
-                <span class="badge badge-reparto">📍 ${p.reparto}</span>
+                <span class="badge badge-reparto">📍 ${escHtml(p.reparto)}</span>
                 <span class="badge ${isInterno ? 'badge-int' : 'badge-est'}">${isInterno ? '📞 INTERNA' : '📱 ESTERNA'}</span>
                 <span class="badge ${p.stato === 'Gestita' ? 'badge-gestita' : 'badge-aperta'}">${p.stato === 'Gestita' ? '✅ Gestita' : '⏳ Aperta'}</span>
               </div>
-              <div class="cliente-nome">👤 ${p.nomeCliente}</div>
-              <div style="font-size:0.78rem; color:#64748B; margin-bottom:8px;">🕒 ${p.timestamp} • <strong>${p.tipoRichiesta}</strong></div>
+              <div class="cliente-nome">👤 ${escHtml(p.nomeCliente)}</div>
+              <div style="font-size:0.78rem; color:#64748B; margin-bottom:8px;">🕒 ${escHtml(p.timestamp)} • <strong>${escHtml(p.tipoRichiesta)}</strong></div>
 
               <div class="ricontatto-pill ${isWaPref ? 'ricontatto-wa' : 'ricontatto-tel'}">
-                ${isWaPref ? '💬' : '📞'} Metodo di ricontatto: <span>${metodoRic}</span>
+                ${isWaPref ? '💬' : '📞'} Metodo di ricontatto: <span>${escHtml(metodoRic)}</span>
               </div>
 
-              <div class="note-box"><strong>📝 Note:</strong><br>${p.noteCliente || '-'}</div>
-              ${haImg ? `<div class="ritaglio-preview" style="margin-top:10px;"><img src="${p.image}" alt="Offerta ritagliata" onclick="apriImmagineNuovaScheda('${p.id}')"></div>` : ''}
+              ${p.stato !== 'Gestita' ? getEsitoPillHtml(p.operatore, p.noteRepartista) : ''}
+
+              <div class="note-box"><strong>📝 Note:</strong><br>${escHtml(p.noteCliente || '-')}</div>
+              ${haImg ? `<div class="ritaglio-preview" style="margin-top:10px;"><img src="${p.image}" alt="Offerta ritagliata" onclick="apriImmagineNuovaScheda('${escHtml(p.id)}')"></div>` : ''}
             </div>
             <div class="actions-box">
               <div class="close-form-row">
                 ${telWa ? `<a href="${linkWhatsAppApp}" class="btn btn-wa">💬 WhatsApp PC</a>` : ''}
-                ${p.telefono ? `<a href="tel:${p.telefono}" class="btn btn-call">📞 ${p.telefono}</a>` : ''}
+                ${p.telefono ? `<a href="tel:${escHtml(p.telefono)}" class="btn btn-call">📞 ${escHtml(p.telefono)}</a>` : ''}
               </div>
-              ${tel7Collab ? `<a href="wildix:${tel7Collab}" class="btn btn-collab">☎️ 7 Collab (${tel7Collab})</a>` : ''}
-              <button type="button" class="btn btn-print" onclick="stampaSingolaPratica('${p.id}')">🖨️ Stampa Scheda</button>
+              ${tel7Collab ? `
+                <div class="collab-row">
+                  <a href="https://app.wildix.com" target="_blank" rel="noopener" class="btn btn-collab" onclick="return copiaEApri7Collab(this, '${escHtml(tel7Collab)}')">☎️ 7 Collab (${escHtml(tel7Collab)})</a>
+                  <button type="button" class="btn btn-copy" onclick="copiaNumero7Collab(this, '${escHtml(tel7Collab)}')">📋 Copia 0...</button>
+                </div>
+              ` : ''}
+              <button type="button" class="btn btn-print" onclick="stampaSingolaPratica('${escHtml(p.id)}')">🖨️ Stampa Scheda</button>
               ${p.stato !== 'Gestita' ? `
                 <div class="close-form-row">
-                  <select id="op_${p.id}" onchange="salvaBozzaOperatore('${p.id}', this.value)">
+                  <select id="op_${escHtml(p.id)}" onchange="salvaBozzaOperatore('${escHtml(p.id)}', this.value)">
                     <option value="">-- Operatore --</option>
                     <option value="PEPPE M." ${opDefault === 'PEPPE M.' ? 'selected' : ''}>PEPPE M.</option>
                     <option value="DAGO" ${opDefault === 'DAGO' ? 'selected' : ''}>DAGO</option>
@@ -816,33 +972,47 @@
                     <option value="OUSMANE" ${opDefault === 'OUSMANE' ? 'selected' : ''}>OUSMANE</option>
                     <option value="TONINO" ${opDefault === 'TONINO' ? 'selected' : ''}>TONINO</option>
                   </select>
-                  <input type="text" id="note_${p.id}" value="${notaBozza}" oninput="salvaBozzaNota('${p.id}', this.value)" placeholder="Esito...">
+                  <select id="esito_${escHtml(p.id)}" onchange="gestisciCambioEsito('${escHtml(p.id)}', this.value)">
+                    <option value="">-- Esito --</option>
+                    ${esitoOptionsHtml}
+                    <option value="ALTRO" ${esitoDefault === 'ALTRO' ? 'selected' : ''}>Altro (scrivi nota)...</option>
+                  </select>
                 </div>
-                <button type="button" class="btn btn-orange" onclick="chiudiPraticaDaPostazione('${p.id}')">✔ Segna come Gestita</button>
-              ` : `<div style="font-size:0.82rem; color:#166534; background:#DCFCE7; padding:8px; border-radius:8px; font-weight:700;">✔ Gestita da: <strong>${p.operatore || '-'}</strong><br>Esito: ${p.noteRepartista || '-'}</div>`}
+                <input type="text" id="note_custom_${escHtml(p.id)}" value="${escHtml(notaCustomDefault)}" oninput="salvaBozzaNotaCustom('${escHtml(p.id)}', this.value)" placeholder="Scrivi nota personalizzata..." style="display:${esitoDefault === 'ALTRO' ? 'block' : 'none'};">
+                <div class="close-form-row">
+                  <button type="button" class="btn btn-amber" onclick="aggiornaEsitoPratica('${escHtml(p.id)}')">💾 Salva Esito</button>
+                  <button type="button" class="btn btn-orange" onclick="chiudiPraticaDaPostazione('${escHtml(p.id)}')">✔ Segna Gestita</button>
+                </div>
+              ` : `<div style="font-size:0.82rem; color:#166534; background:#DCFCE7; padding:8px; border-radius:8px; font-weight:700;">✔ Gestita da: <strong>${escHtml(p.operatore || '-')}</strong><br>Esito: ${escHtml(p.noteRepartista || '-')}</div>`}
             </div>
           </div>
         `;
       }).join('');
     }
 
-    window.chiudiPraticaDaPostazione = async function(id) {
+    async function inviaAggiornamentoStato(id, statoFinale, noteFallback) {
       const op = document.getElementById(`op_${id}`).value;
-      const note = document.getElementById(`note_${id}`).value.trim() || "Gestita";
       if (!op) {
         alert("Seleziona il tuo nome operatore.");
         return;
       }
+      const esito = ottieniValoreEsito(id, noteFallback);
+      if (!esito) {
+        alert("Seleziona un esito dal menu prima di salvare.");
+        return;
+      }
 
       delete bozzeOperatore[id];
-      delete bozzeNote[id];
+      delete bozzeEsito[id];
+      delete bozzeNotaCustom[id];
 
-      const updatePayload = { action: "update", id: id, stato: "Gestita", operatore: op, noteRepartista: note };
+      const updatePayload = { action: "update", id: id, stato: statoFinale, operatore: op, noteRepartista: esito };
       const idx = praticheGlobali.findIndex(item => item.id === id);
       if (idx !== -1) {
-        praticheGlobali[idx].stato = "Gestita";
+        praticheGlobali[idx].stato = statoFinale;
         praticheGlobali[idx].operatore = op;
-        praticheGlobali[idx].noteRepartista = note;
+        praticheGlobali[idx].noteRepartista = esito;
+        ultimaFirmaDatiServer = JSON.stringify(praticheGlobali.map(p => `${p.id}_${p.stato}_${p.operatore}_${p.noteRepartista}`));
         renderPratiche(true);
       }
 
@@ -855,6 +1025,14 @@
           body: JSON.stringify(updatePayload)
         });
       } catch (e) {}
+    }
+
+    window.aggiornaEsitoPratica = function(id) {
+      inviaAggiornamentoStato(id, "Aperta", "");
+    };
+
+    window.chiudiPraticaDaPostazione = function(id) {
+      inviaAggiornamentoStato(id, "Gestita", "Gestita");
     };
 
     function avviaAscoltoLive() {
