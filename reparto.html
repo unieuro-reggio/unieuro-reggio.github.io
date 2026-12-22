@@ -45,6 +45,7 @@
     .btn:active { transform: scale(0.98); }
     .btn-wa { background: linear-gradient(135deg, #16A34A, #15803D); color: white; }
     .btn-call { background: #0284C7; color: white; }
+    .btn-collab { background: #0F766E; color: white; }
     .btn-orange { background: var(--unieuro-orange); color: white; }
     .btn-blue { background: var(--unieuro-blue); color: white; }
     .btn-purple { background: var(--internal-purple); color: white; }
@@ -397,6 +398,13 @@
       if (!rawPhone) return "";
       let clean = String(rawPhone).replace(/[\s\-\.\(\)']+/g, '').replace(/^(\+39|0039)/, '');
       return clean.replace(/^0+/, '');
+    }
+
+    // Aggiunge lo 0 solo al momento di creare il link del tasto "7 Collab"
+    function formattaPer7Collab(rawPhone) {
+      const clean = pulisciNumeroSenzaZero(rawPhone);
+      if (!clean) return "";
+      return '0' + clean;
     }
 
     window.inviaRichiestaInternaUnificata = async function(e) {
@@ -758,6 +766,7 @@
         const isInterno = isPraticaInterna(p);
         const cardClass = p.stato === 'Gestita' ? 'pratica-card gestita' : isSaltaFila ? 'pratica-card salta-fila' : isInterno ? 'pratica-card da-interno' : 'pratica-card';
         const telWa = formattaPerWhatsApp(p.telefono);
+        const tel7Collab = formattaPer7Collab(p.telefono);
         const linkWhatsAppApp = `whatsapp://send?phone=${telWa}&text=${encodeURIComponent(`Gentile ${p.nomeCliente}, ti scriviamo da Unieuro.`)}`;
         const haImg = p.image && String(p.image).startsWith('data:image');
 
@@ -792,6 +801,7 @@
                 ${telWa ? `<a href="${linkWhatsAppApp}" class="btn btn-wa">💬 WhatsApp PC</a>` : ''}
                 ${p.telefono ? `<a href="tel:${p.telefono}" class="btn btn-call">📞 ${p.telefono}</a>` : ''}
               </div>
+              ${tel7Collab ? `<a href="tel:${tel7Collab}" class="btn btn-collab">☎️ 7 Collab (${tel7Collab})</a>` : ''}
               <button type="button" class="btn btn-print" onclick="stampaSingolaPratica('${p.id}')">🖨️ Stampa Scheda</button>
               ${p.stato !== 'Gestita' ? `
                 <div class="close-form-row">
